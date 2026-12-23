@@ -1,0 +1,19 @@
+# Data and model weights are never committed (too large; downloadable)
+data/
+*.npz
+checkpoints/
+*.pth
+*.pt
+
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
