@@ -28,7 +28,8 @@ from sklearn.neighbors import NearestNeighbors
 
 # Import custom modules
 from utils import (calculate_passed_time, seed_worker, extract_embeddings, extract_embeddings_alexnet,
-                   extract_embeddings_densenet, knn_majority_vote, get_ACC, get_AUC, get_ACC_kNN)
+                   extract_embeddings_densenet, knn_majority_vote, get_ACC, get_AUC, get_ACC_kNN,
+                   append_result_row)
 
 
 def evaluate(config: dict, train_loader: DataLoader, test_loader: DataLoader):
@@ -145,6 +146,9 @@ def evaluate(config: dict, train_loader: DataLoader, test_loader: DataLoader):
     end_time = time.time()
     hours, minutes, seconds = calculate_passed_time(start_time, end_time)
     print("\tElapsed time for evaluation: {:0>2}:{:0>2}:{:05.2f}".format(hours, minutes, seconds))
+
+    # [Reproduction] Added: save the result instead of only printing it
+    append_result_row(config, ACC, AUC, end_time - start_time)
 
 
 if __name__ == '__main__':

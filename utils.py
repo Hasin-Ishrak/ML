@@ -6,6 +6,9 @@ Otto-Friedrich University of Bamberg
 @description:
 Helper functions.
 """
+import csv
+import datetime
+import os
 import torch
 import numpy
 import random
@@ -206,3 +209,52 @@ def get_ACC_kNN(y_true: np.ndarray, y_pred: np.ndarray, task: str):
         ret = accuracy_score(y_true, y_pred)
 
     return ret
+
+
+# ---------------------------------------------------------------------------
+# [Reproduction] Added: write every finished run to a CSV file.
+# The original evaluate.py only printed ACC/AUC to stdout.
+# ---------------------------------------------------------------------------
+RESULT_FIELDS = ['timestamp', 'dataset', 'img_size', 'training_procedure', 'architecture', 'seed',
+                 'ACC', 'AUC', 'best_epoch', 'epochs_trained', 'train_time_s', 'eval_time_s', 'device_name']
+
+
+def append_result_row(config: dict, ACC: float, AUC: float, eval_time_s: float):
+    """
+    Append one row with the result of a run to config['results_file'] (default: results/raw/results.csv).
+
+    :param config: Dictionary containing the parameters (train() adds best_epoch, epochs_trained, train_time_s).
+    :param ACC: Test accuracy.
+    :param AUC: Test AUC (0.0 for kNN).
+    :param eval_time_s: Duration of the evaluation in seconds.
+    """
+    results_file = config.get('results_file', 'results/raw/results.csv')
+    directory = os.path.dirname(results_file)
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+
+    device_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'cpu'
+    row = {
+        'timestamp': datetime.datetime.now().isoformat(timespec='seconds'),
+        'dataset': config['dataset'],
+        'img_size': config['img_size'],
+        'training_procedure': config['training_procedure'],
+        'architecture': config['architecture'],
+        'seed': config['seed'],
+        'ACC': round(float(ACC), 6),
+        'AUC': round(float(AUC), 6),
+        'best_epoch': config.get('best_epoch', ''),
+        'epochs_trained': config.get('epochs_trained', ''),
+        'train_time_s': round(config['train_time_s'], 1) if 'train_time_s' in config else '',
+        'eval_time_s': round(eval_time_s, 1),
+        'device_name': device_name,
+    }
+
+    write_header = not os.path.exists(results_file)
+    with open(results_file, 'a', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=RESULT_FIELDS)
+        if write_header:
+            writer.writeheader()
+        writer.writerow(row)
+
+    print(f"\tResult appended to {results_file}")

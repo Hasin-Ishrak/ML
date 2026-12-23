@@ -23,7 +23,10 @@ from pathlib import Path
 from tqdm import tqdm
 from copy import deepcopy
 from torch.utils.data import DataLoader
-from timm.optim import AdamW
+try:
+    from timm.optim import AdamW
+except ImportError:  # [Reproduction] newer timm versions renamed it to AdamWLegacy
+    from timm.optim import AdamWLegacy as AdamW
 from timm.scheduler import CosineLRScheduler
 from torchvision.models import alexnet, AlexNet_Weights
 from medmnist import INFO
@@ -213,6 +216,11 @@ def train(config: dict, train_loader: DataLoader, val_loader: DataLoader):
     end_time = time.time()
     hours, minutes, seconds = calculate_passed_time(start_time, end_time)
     print("\tElapsed time for training: {:0>2}:{:0>2}:{:05.2f}".format(hours, minutes, seconds))
+
+    # [Reproduction] Added: keep training stats so evaluate() can write them to the results CSV
+    config['best_epoch'] = best_epoch
+    config['epochs_trained'] = epoch + 1
+    config['train_time_s'] = end_time - start_time
 
 if __name__ == '__main__':
     # Read out the command line parameters.
