@@ -1,3 +1,7 @@
+> **Reproduction repo.** This repository reproduces part of the paper's benchmark on a free Kaggle GPU.
+> The scope, every code change, and the results are in [REPRODUCTION.md](REPRODUCTION.md).
+> All credit for the method and the original code goes to the authors. The original README follows.
+
 # Rethinking model prototyping through the MedMNIST+ dataset collection @ Scientific Reports
 <p align="center">
     [<a href="https://arxiv.org/abs/2404.15786">Preprint</a>]
