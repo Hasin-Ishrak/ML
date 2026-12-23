@@ -1,0 +1,20 @@
+# Config for running on a Kaggle GPU notebook.
+# Same hyperparameters as the original config.yaml; only the paths differ.
+
+# Fixed Parameters
+data_path: '/kaggle/working/data'  # Where scripts/download_data.py puts the MedMNIST+ .npz files
+output_path: '/kaggle/working/checkpoints'  # Checkpoints (not committed to git)
+results_file: 'results/raw/results.csv'  # One row per finished run (relative to the repo root)
+epochs: 100
+learning_rate: 0.0001
+batch_size: 64
+batch_size_eval: 256
+device: 'cuda:0'
+
+# Modifiable Parameters (usually overridden on the command line)
+dataset: 'breastmnist'
+img_size: 28
+training_procedure: 'endToEnd'
+architecture: 'resnet18'
+k: 11
+seed: 9930641
