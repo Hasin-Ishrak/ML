@@ -67,11 +67,14 @@ Paraphrased from the paper's abstract. Check the exact wording in the paper.
 
 | Run | Paper ACC | Our ACC | Paper AUC | Our AUC | Epochs (best) | Time |
 |---|---|---|---|---|---|---|
-| breastmnist · 28 · endToEnd · resnet18 | 83.97 ± 1.81 | _TODO_ | 87.61 ± 1.16 | _TODO_ | _TODO_ | _TODO_ |
-| breastmnist · 28 · kNN · resnet18 | 78.21 | _TODO_ | – | – | – | _TODO_ |
+| breastmnist · 28 · endToEnd · resnet18 | 83.97 ± 1.81 | 87.18 | 87.61 ± 1.16 | 89.31 | 23 (best: 17) | 61 s on Tesla T4 |
+| breastmnist · 28 · kNN · resnet18 | 78.21 | 78.21 | – | – | – | 3 s on Tesla T4 |
 
-**Notes:** _TODO: write down whether the numbers fall within the paper's range, and anything that went wrong._
-
+**Notes:** Both pilots ran without errors on a Kaggle Tesla T4 (torch 2.11, timm 1.0.30, medmnist 3.0.2).
+kNN matches the paper exactly (78.21%), which makes sense because kNN has no training step and no randomness.
+End-to-end got 87.18%, 3.2 points above the paper's mean of 83.97 ± 1.81. This is a single seed on a
+156-image test set, where one image is about 0.64%, so the gap is about 5 images. Early stopping ended
+training at epoch 23 (best epoch 17). The pipeline works, so the bigger runs can start.
 ## Day 2: sweeps
 _TODO_
 

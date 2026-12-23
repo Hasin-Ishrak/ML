@@ -1,0 +1,3 @@
+dataset,img_size,training_procedure,architecture,seed,our_ACC,paper_ACC,paper_ACC_std,diff_ACC,our_AUC,paper_AUC,best_epoch,epochs_trained,train_time_s,eval_time_s,device_name
+breastmnist,28,endToEnd,resnet18,9930641,87.18,83.97,1.81,3.21,89.31,87.61,17.0,23.0,61.3,0.8,Tesla T4
+breastmnist,28,kNN,resnet18,9930641,78.21,78.21,,0.0,0.0,,,,,2.6,Tesla T4
