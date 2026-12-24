@@ -10,19 +10,23 @@ as it is. Every change is marked with a `[Reproduction]` comment and listed belo
 ## Goal and scope
 
 The full benchmark has 12 datasets × 10 models × 4 resolutions × 3 training schemes × 3 seeds
-(about 4,300 runs), which is too much for a free GPU. This reproduction covers a smaller part of it:
+(about 4,300 runs), which is too much for a free GPU. This reproduction covers one dataset in depth:
 
-| | Paper | This reproduction (planned) |
+| | Paper | This reproduction |
 |---|---|---|
-| Datasets | 12 | breastmnist, pneumoniamnist, retinamnist, dermamnist |
-| kNN | 10 models × 4 sizes | 10 models × 4 sizes |
-| Linear probing | 10 models × 4 sizes | resnet18, densenet121, vit_base_patch16_224, vit_base_patch16_224.dino × 4 sizes |
-| End-to-end | 10 models × 4 sizes | same 4 models × 28 and 224 |
+| Datasets | 12 | breastmnist |
+| kNN | 10 models × 4 sizes | 10 models × 4 sizes (the whole kNN part of the table) |
+| Linear probing | 10 models × 4 sizes | resnet18, vit_base_patch16_224.dino × 4 sizes |
+| End-to-end | 10 models × 4 sizes | resnet18, vit_base_patch16_224.dino × 4 sizes |
 | Seeds | 3 | 1 (9930641) |
 
-The 4 smallest datasets were picked because of how the code prepares images. Every image is
-zero-padded to 224×224, whatever its resolution, so a 28px run costs about as much compute as a 224px
-run. The cost depends on dataset size and model.
+BreastMNIST was picked because it is the smallest dataset (546 training images), so the whole sweep
+runs in about 1.5 hours. Every image is zero-padded to 224×224 whatever its resolution, so a 28px
+run costs about as much compute as a 224px run: the cost depends on dataset size and model.
+ResNet-18 (a CNN) and DINO ViT-B/16 (a foundation model) were picked to compare the two model types.
+
+The paper's BreastMNIST numbers are in `results/paper_reference/breastmnist.csv`. They were
+transcribed by hand from `assets/benchmark_results_breastmnist.png`.
 
 ## Claims to check
 
@@ -50,6 +54,7 @@ Paraphrased from the paper's abstract. Check the exact wording in the paper.
 | `train.py` | `from timm.optim import AdamW` falls back to `AdamWLegacy` | Newer timm versions renamed it; same optimizer |
 | `configs/kaggle.yaml` | Kaggle paths plus `results_file` | The original `config.yaml` has empty paths |
 | `scripts/download_data.py` | Downloads MedMNIST+ `.npz` files at given sizes | The original scripts use `download=False` |
+| `scripts/run_sweep.py` | Runs a grid of experiments with `main.py`, skips finished runs, logs failures | To run many experiments in one Kaggle session and resume after a stop |
 | Notebook | Sets `CUBLAS_WORKSPACE_CONFIG=:4096:8` | Required by `torch.use_deterministic_algorithms(True)` on a GPU |
 
 ## Observations about the original code
@@ -61,8 +66,8 @@ Paraphrased from the paper's abstract. Check the exact wording in the paper.
 
 ## Day 1: setup and pilot run
 
-- Forked the repo and added result logging, a data download script, a Kaggle config and a pilot notebook
-  (`notebooks/kaggle_day1_pilot.ipynb`).
+- Copied the original code into this repo and added result logging, a data download script, a Kaggle
+  config and a pilot notebook (`notebooks/kaggle_day1_pilot.ipynb`).
 - Pilot: two single cells of the BreastMNIST table, to check the pipeline before any larger sweep.
 
 | Run | Paper ACC | Our ACC | Paper AUC | Our AUC | Epochs (best) | Time |
@@ -75,8 +80,15 @@ kNN matches the paper exactly (78.21%), which makes sense because kNN has no tra
 End-to-end got 87.18%, 3.2 points above the paper's mean of 83.97 ± 1.81. This is a single seed on a
 156-image test set, where one image is about 0.64%, so the gap is about 5 images. Early stopping ended
 training at epoch 23 (best epoch 17). The pipeline works, so the bigger runs can start.
-## Day 2: sweeps
-_TODO_
+
+## Day 2: BreastMNIST sweep
+
+- Added `scripts/run_sweep.py` and `notebooks/kaggle_day2_sweep.ipynb`.
+- Main sweep: ResNet-18 and DINO ViT-B/16 × kNN, linear probing, end-to-end × 28, 64, 128, 224 (24 runs).
+- Optional sweep: kNN for the other 8 models at all 4 sizes (32 runs).
+- Ran on Kaggle with "Save & Run All" in the background.
+
+_TODO: results tables and notes after the Kaggle run._
 
 ## Day 3: analysis and conclusions
 _TODO_
