@@ -86,9 +86,62 @@ training at epoch 23 (best epoch 17). The pipeline works, so the bigger runs can
 - Added `scripts/run_sweep.py` and `notebooks/kaggle_day2_sweep.ipynb`.
 - Main sweep: ResNet-18 and DINO ViT-B/16 × kNN, linear probing, end-to-end × 28, 64, 128, 224 (24 runs).
 - Optional sweep: kNN for the other 8 models at all 4 sizes (32 runs).
-- Ran on Kaggle with "Save & Run All" in the background.
+- Ran on Kaggle with "Save & Run All" in the background. All 56 runs finished without errors on a
+  Tesla T4 in about 78 minutes of GPU time (torch 2.11.0, timm 1.0.30, medmnist 3.0.2; see
+  `results/kaggle_pip_freeze_day2.txt`).
+- Every number, including AUC, epochs and runtimes, is in `results/day2_comparison.csv`.
 
-_TODO: results tables and notes after the Kaggle run._
+Test accuracy (%). Ours is one seed; the paper's value (mean ± std over 3 seeds) is in brackets.
+
+**End-to-end**
+
+| Model | 28 | 64 | 128 | 224 |
+|---|---|---|---|---|
+| ResNet-18 | 87.18 (83.97 ± 1.81) | 85.90 (83.33 ± 0.52) | 83.97 (85.47 ± 1.51) | 85.90 (87.18 ± 0.52) |
+| DINO ViT-B/16 | 83.33 (84.83 ± 3.79) | 75.64 (81.20 ± 0.80) | 82.05 (79.70 ± 2.36) | 87.18 (84.40 ± 1.68) |
+
+**Linear probing**
+
+| Model | 28 | 64 | 128 | 224 |
+|---|---|---|---|---|
+| ResNet-18 | 73.08 (73.08 ± 0.00) | 73.08 (73.08 ± 0.00) | 73.08 (73.08 ± 0.00) | 73.08 (73.08 ± 0.00) |
+| DINO ViT-B/16 | 85.26 (83.33 ± 0.52) | 84.62 (85.68 ± 0.60) | 89.74 (88.89 ± 0.80) | **90.38** (88.68 ± 1.09) |
+
+**kNN (k = 11), all 10 models.** Brackets only where the paper differs.
+
+| Model | 28 | 64 | 128 | 224 |
+|---|---|---|---|---|
+| VGG16 | 75.00 (74.36) | 80.77 | 80.77 | 79.49 |
+| AlexNet | 81.41 | 82.05 (81.41) | 82.69 | 82.69 |
+| ResNet-18 | 78.21 | 81.41 | 85.90 | 80.77 |
+| DenseNet-121 | 78.85 | 75.64 | 83.33 | 84.62 |
+| EfficientNet-B4 | 83.33 | 80.77 (81.41) | 83.33 (83.97) | 86.54 |
+| ViT-B/16 | 75.64 | 79.49 | 83.97 | 81.41 |
+| CLIP ViT-B/16 | 78.21 | 78.21 | 80.13 | 80.13 |
+| EVA-02 ViT-B/16 | 75.64 | 82.69 | 82.69 | 81.41 |
+| DINO ViT-B/16 | 78.21 | 86.54 | 85.26 | 87.18 |
+| SAM ViT-B/16 | 74.36 | 82.69 | 77.56 | 78.85 |
+
+**Notes**
+
+- **kNN is reproduced almost exactly.** 36 of 40 values are identical to the paper, and the other 4
+  differ by 0.64 points, which is one test image (the test set has 156 images). kNN has no training,
+  so this mainly confirms that data loading, preprocessing and the pretrained weights behave the same,
+  even with newer library versions than the authors used.
+- **ResNet-18 linear probing gives 73.08% at every size, exactly like the paper.** 73.08% is 114 of 156,
+  the share of the larger class in the test set, so the linear head ends up predicting one class for
+  every image.
+- **DINO linear probing is within 2 points of the paper at every size.** At 224px it gave 90.38%, the best
+  result in this sweep, higher than end-to-end training of either model. It used all 100 epochs every
+  time because the validation loss kept improving slowly, so at about 12 minutes per run it was the
+  slowest scheme here.
+- **End-to-end is within about 3 points of the paper,** with one exception: DINO at 64px got 75.64% vs
+  81.20 ± 0.80, a gap of 5.6 points (about 9 test images). DINO end-to-end stopped early after 9–17
+  epochs (best epoch 3–11), so a single seed can easily land on a weaker model. The paper's own standard
+  deviations for DINO end-to-end go up to 3.79.
+- **Bigger images did not help steadily.** ResNet-18 end-to-end was best at 28px. DINO linear probing
+  improved mostly from 64 to 128px and stayed flat from 128 to 224px. This is checked against the
+  paper's claims on Day 3.
 
 ## Day 3: analysis and conclusions
 _TODO_
