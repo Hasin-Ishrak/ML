@@ -1,0 +1,19 @@
+	Run Details:
+		Dataset: breastmnist
+		Image size: 128
+		Training procedure: kNN
+		Architecture: alexnet
+		Seed: 9930641
+	Seed:
+	Load the trained model ...
+	Create the support set ...
+  0%|          | 0/3 [00:00<?, ?it/s] 33%|███▎      | 1/3 [00:04<00:08,  4.00s/it] 67%|██████▋   | 2/3 [00:04<00:01,  1.73s/it]100%|██████████| 3/3 [00:04<00:00,  1.16s/it]100%|██████████| 3/3 [00:04<00:00,  1.56s/it]
+	Run the evaluation ...
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:02<00:00,  2.92s/it]100%|██████████| 1/1 [00:02<00:00,  2.95s/it]
+			ACC: 0.8269230769230769
+			AUC: 0.0
+	Finished evaluation.
+	Elapsed time for evaluation: 00:00:08.69
+	Result appended to results/raw/results.csv
+	Finished current run.
+	Elapsed time: 00:00:08.79
