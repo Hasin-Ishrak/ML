@@ -1,6 +1,68 @@
-> **Reproduction repo.** This repository reproduces part of the paper's benchmark on a free Kaggle GPU.
-> The scope, every code change, and the results are in [REPRODUCTION.md](REPRODUCTION.md).
-> All credit for the method and the original code goes to the authors. The original README follows.
+# Reproducing *Rethinking model prototyping through the MedMNIST+ dataset collection*
+
+A partial reproduction of Doerrich et al., *Scientific Reports* 15:7669 (2025),
+[doi.org/10.1038/s41598-025-92156-9](https://doi.org/10.1038/s41598-025-92156-9), on a free Kaggle GPU.
+All credit for the method and the original code goes to the authors
+([original repository](https://github.com/sdoerrich97/rethinking-model-prototyping-MedMNISTPlus), Apache-2.0).
+Their README is kept unchanged [below](#original-readme).
+
+## What I did
+
+The paper benchmarks 10 models, 3 training schemes and 4 image sizes on 12 medical imaging datasets
+(about 4,300 runs). I reproduced one dataset in depth: **56 runs on BreastMNIST** (breast ultrasound
+images, malignant vs. normal or benign), covering all 3 training schemes at all 4 image sizes, and compared every number
+with the paper's table.
+
+- **kNN** (no training): all 10 models × 4 sizes
+- **Linear probing** (only the last layer is trained) and **end-to-end** (the whole network is
+  trained): ResNet-18 and DINO ViT-B/16 × 4 sizes
+
+## Results
+
+![Accuracy vs image size](results/figures/fig1_accuracy_vs_image_size.png)
+
+| | Result |
+|---|---|
+| kNN, 40 runs | **36 identical to the paper**; the other 4 are off by one test image (0.64 points) |
+| Linear probing, 8 runs | All within 2 points of the paper |
+| End-to-end, 8 runs | 7 within 3.3 points; DINO at 64px is 5.6 points lower (single seed) |
+| Best result | **90.38%**: DINO ViT-B/16 with linear probing at 224px (paper: 88.68 ± 1.09) |
+
+**Paper claims checked on BreastMNIST:**
+
+1. *Bigger images do not keep improving results:* **supported.** The gains were small and uneven;
+   ResNet-18 end-to-end was best at 28px.
+2. *Cheap training on a foundation model can close the gap to full training:* **supported at
+   128 and 224px.** DINO with linear probing beat both models trained end-to-end.
+
+Limitations: one dataset, one seed (the paper used three), and two models for the trained schemes.
+Details in [REPRODUCTION.md](REPRODUCTION.md#limitations).
+
+## Where to look
+
+| File | What's in it |
+|---|---|
+| [REPRODUCTION.md](REPRODUCTION.md) | The full log: scope, every code change, results per day, figures, conclusions, limitations |
+| [results/README.md](results/README.md) | A guide to the evidence: result files, per-run logs, and how to check a number yourself |
+| [results/raw/results.csv](results/raw/results.csv) | Every run in one table |
+| [notebooks/](notebooks/) | The Kaggle notebooks for the Day 1 pilot and the Day 2 sweep |
+| [scripts/](scripts/) | Data download, the sweep runner, and the plotting script |
+
+## How to reproduce
+
+1. Import [`notebooks/kaggle_day2_sweep.ipynb`](notebooks/kaggle_day2_sweep.ipynb) into Kaggle and turn on
+   **GPU** and **Internet**.
+2. Click **Save Version → Save & Run All**. It takes about 1.5 hours on a T4, and the results appear
+   in the notebook's Output tab.
+3. To re-make the figures on any computer: `pip install -r requirements-plots.txt`, then
+   `python scripts/make_plots.py`.
+
+All changes to the authors' code are marked with `[Reproduction]` comments and listed in
+[REPRODUCTION.md](REPRODUCTION.md#changes-to-the-original-code).
+
+---
+
+<a id="original-readme"></a>
 
 # Rethinking model prototyping through the MedMNIST+ dataset collection @ Scientific Reports
 <p align="center">
