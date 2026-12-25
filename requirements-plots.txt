@@ -1,0 +1,3 @@
+# Only needed to re-make the figures with scripts/make_plots.py (no GPU needed)
+pandas>=2.0
+matplotlib>=3.7
