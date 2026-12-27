@@ -19,7 +19,9 @@ with the paper's table.
 
 ## Results
 
-![Accuracy vs image size](results/figures/fig1_accuracy_vs_image_size.png)
+![Accuracy by model and image size](results/figures/fig1_accuracy_by_resolution.png)
+
+*Our test accuracy per model, coloured by image size, in the layout of the paper's Figure 4. Black marks: the paper's mean ± std.*
 
 | | Result |
 |---|---|
@@ -30,8 +32,8 @@ with the paper's table.
 
 **Paper claims checked on BreastMNIST:**
 
-1. *Bigger images do not keep improving results:* **supported.** The gains were small and uneven;
-   ResNet-18 end-to-end was best at 28px.
+1. *Bigger images do not keep improving results:* **supported.** A bigger image helped in only 22 of
+   42 cases (paper: 21 of 42), and ResNet-18 end-to-end was best at 28px.
 2. *Cheap training on a foundation model can close the gap to full training:* **supported at
    128 and 224px.** DINO with linear probing beat both models trained end-to-end.
 
@@ -42,15 +44,15 @@ Details in [REPRODUCTION.md](REPRODUCTION.md#limitations).
 
 | File | What's in it |
 |---|---|
-| [REPRODUCTION.md](REPRODUCTION.md) | The full log: scope, every code change, results per day, figures, conclusions, limitations |
+| [REPRODUCTION.md](REPRODUCTION.md) | The full log, step by step: scope, every code change, pilot, sweep, figures, conclusions, limitations |
 | [results/README.md](results/README.md) | A guide to the evidence: result files, per-run logs, and how to check a number yourself |
 | [results/raw/results.csv](results/raw/results.csv) | Every run in one table |
-| [notebooks/](notebooks/) | The Kaggle notebooks for the Day 1 pilot and the Day 2 sweep |
+| [notebooks/](notebooks/) | The Kaggle notebooks for the pilot run and the full sweep |
 | [scripts/](scripts/) | Data download, the sweep runner, and the plotting script |
 
 ## How to reproduce
 
-1. Import [`notebooks/kaggle_day2_sweep.ipynb`](notebooks/kaggle_day2_sweep.ipynb) into Kaggle and turn on
+1. Import [`notebooks/kaggle_sweep.ipynb`](notebooks/kaggle_sweep.ipynb) into Kaggle and turn on
    **GPU** and **Internet**.
 2. Click **Save Version → Save & Run All**. It takes about 1.5 hours on a T4, and the results appear
    in the notebook's Output tab.
@@ -58,7 +60,7 @@ Details in [REPRODUCTION.md](REPRODUCTION.md#limitations).
    `python scripts/make_plots.py`.
 
 All changes to the authors' code are marked with `[Reproduction]` comments and listed in
-[REPRODUCTION.md](REPRODUCTION.md#changes-to-the-original-code).
+[REPRODUCTION.md](REPRODUCTION.md#step-1-prepare-the-code).
 
 ---
 
