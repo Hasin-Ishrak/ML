@@ -17,8 +17,19 @@ as it is. Every change is marked with a `[Reproduction]` comment and listed belo
 - **Both claims I checked hold on BreastMNIST:** bigger images do not help steadily, and a foundation
   model with cheap training (DINO + linear probing, 90.38%) beat full training of both models.
 - **Cost:** about 80 minutes on a free Kaggle Tesla T4.
-- Conclusions, limitations and figures: [Day 3](#day-3-analysis-and-conclusions).
+- Conclusions and limitations: [Step 5](#step-5-check-the-papers-claims).
+  Open research questions: [Future work](#future-work-research-gaps-in-the-paper).
   Guide to the evidence files: [`results/README.md`](results/README.md).
+
+## The steps at a glance
+
+| Step | What was done | Output |
+|---|---|---|
+| [1. Prepare the code](#step-1-prepare-the-code) | Copied the authors' code, added result logging, a data download script and a Kaggle config | `utils.py`, `evaluate.py`, `scripts/`, `configs/kaggle.yaml` |
+| [2. Pilot run](#step-2-pilot-run) | Ran 2 experiments to check that the pipeline works on Kaggle | `notebooks/kaggle_pilot.ipynb`, `results/pilot_comparison.csv` |
+| [3. Full BreastMNIST sweep](#step-3-full-breastmnist-sweep) | Ran all 56 experiments in one Kaggle session | `notebooks/kaggle_sweep.ipynb`, `results/raw/results.csv`, `results/logs/` |
+| [4. Compare with the paper](#step-4-compare-with-the-paper) | Put every result next to the paper's value and made the figures | `results/sweep_comparison.csv`, `results/figures/` |
+| [5. Check the paper's claims](#step-5-check-the-papers-claims) | Tested two claims from the paper, and wrote down the limitations | This file |
 
 ## Goal and scope
 
@@ -41,24 +52,36 @@ ResNet-18 (a CNN) and DINO ViT-B/16 (a foundation model) were picked to compare 
 The paper's BreastMNIST numbers are in `results/paper_reference/breastmnist.csv`. They were
 transcribed by hand from `assets/benchmark_results_breastmnist.png`.
 
+**The three training schemes, in short:**
+
+- **End-to-end:** the whole network is trained on BreastMNIST. Most expensive.
+- **Linear probing:** the pretrained network is frozen and only the last layer is trained. Cheap.
+- **kNN:** nothing is trained. Each test image gets the most common label among its 11 nearest
+  training images in the pretrained network's feature space. Cheapest.
+
 ## Claims to check
 
 Paraphrased from the paper's abstract. Check the exact wording in the paper.
 
 - [x] Higher image resolutions do not keep improving performance beyond a certain point, so low
-      resolutions are useful for prototyping. **Supported on BreastMNIST** (see Day 3).
+      resolutions are useful for prototyping. **Supported on BreastMNIST** (see [Step 5](#claim-1-bigger-images-do-not-keep-helping-supported-on-breastmnist)).
 - [x] Cheaper training schemes (linear probing, kNN) combined with foundation models can close
-      much of the gap to end-to-end training. **Supported on BreastMNIST at 128 and 224px** (see Day 3).
+      much of the gap to end-to-end training. **Supported on BreastMNIST at 128 and 224px** (see [Step 5](#claim-2-cheap-training-on-a-foundation-model-can-close-the-gap-supported-on-breastmnist-at-128-and-224px)).
 
 ## Setup
 
-- Hardware: Kaggle notebook, 1 GPU (type is recorded in `device_name` in `results/raw/results.csv`)
+- Hardware: Kaggle notebook, 1 GPU (Tesla T4; recorded in `device_name` in `results/raw/results.csv`)
 - Software: Kaggle's preinstalled PyTorch/timm plus `pip install medmnist`; exact versions in
-  `results/kaggle_pip_freeze.txt`
+  `results/kaggle_pip_freeze.txt` and `results/kaggle_pip_freeze_sweep.txt`
 - Hyperparameters: unchanged from the original `config.yaml` (100 epochs max, early stopping with
   patience 5, AdamW, lr 1e-4, cosine schedule, batch size 64)
 
-## Changes to the original code
+---
+
+## Step 1: Prepare the code
+
+The authors' code only prints its results to the screen and expects the data to be downloaded already.
+To run it on Kaggle and keep every result, I made these changes:
 
 | File | Change | Why |
 |---|---|---|
@@ -68,134 +91,111 @@ Paraphrased from the paper's abstract. Check the exact wording in the paper.
 | `configs/kaggle.yaml` | Kaggle paths plus `results_file` | The original `config.yaml` has empty paths |
 | `scripts/download_data.py` | Downloads MedMNIST+ `.npz` files at given sizes | The original scripts use `download=False` |
 | `scripts/run_sweep.py` | Runs a grid of experiments with `main.py`, skips finished runs, logs failures | To run many experiments in one Kaggle session and resume after a stop |
-| Notebook | Sets `CUBLAS_WORKSPACE_CONFIG=:4096:8` | Required by `torch.use_deterministic_algorithms(True)` on a GPU |
+| Notebooks | Set `CUBLAS_WORKSPACE_CONFIG=:4096:8` | Required by `torch.use_deterministic_algorithms(True)` on a GPU |
 
-## Observations about the original code
+Things I noticed in the original code (not changed):
 
 - In kNN, `n_neighbors=11` is hard-coded in `evaluate.py`, so the `k` config option and `--k` flag are ignored.
 - kNN reports AUC as 0.0 because it gives hard labels, not scores. The paper reports no kNN AUC either.
 
----
+## Step 2: Pilot run
 
-## Day 1: setup and pilot run
-
-- Copied the original code into this repo and added result logging, a data download script, a Kaggle
-  config and a pilot notebook (`notebooks/kaggle_day1_pilot.ipynb`).
-- Pilot: two single cells of the BreastMNIST table, to check the pipeline before any larger sweep.
+Before running everything, I ran two single experiments with `notebooks/kaggle_pilot.ipynb` to make
+sure the code, the data download and the result logging all work on Kaggle.
 
 | Run | Paper ACC | Our ACC | Paper AUC | Our AUC | Epochs (best) | Time |
 |---|---|---|---|---|---|---|
 | breastmnist · 28 · endToEnd · resnet18 | 83.97 ± 1.81 | 87.18 | 87.61 ± 1.16 | 89.31 | 23 (best: 17) | 61 s on Tesla T4 |
 | breastmnist · 28 · kNN · resnet18 | 78.21 | 78.21 | – | – | – | 3 s on Tesla T4 |
 
-**Notes:** Both pilots ran without errors on a Kaggle Tesla T4 (torch 2.11, timm 1.0.30, medmnist 3.0.2).
-kNN matches the paper exactly (78.21%), which makes sense because kNN has no training step and no randomness.
-End-to-end got 87.18%, 3.2 points above the paper's mean of 83.97 ± 1.81. This is a single seed on a
-156-image test set, where one image is about 0.64%, so the gap is about 5 images. Early stopping ended
-training at epoch 23 (best epoch 17). The pipeline works, so the bigger runs can start.
+**What this showed:**
 
-## Day 2: BreastMNIST sweep
+- Both runs finished without errors (torch 2.11, timm 1.0.30, medmnist 3.0.2).
+- kNN matched the paper exactly (78.21%). That makes sense: kNN has no training and no randomness.
+- End-to-end got 87.18%, 3.2 points above the paper's mean. This is one seed on a 156-image test set,
+  where one image is about 0.64%, so the gap is about 5 images.
 
-- Added `scripts/run_sweep.py` and `notebooks/kaggle_day2_sweep.ipynb`.
-- Main sweep: ResNet-18 and DINO ViT-B/16 × kNN, linear probing, end-to-end × 28, 64, 128, 224 (24 runs).
-- Optional sweep: kNN for the other 8 models at all 4 sizes (32 runs).
-- Ran on Kaggle with "Save & Run All" in the background. All 56 runs finished without errors on a
-  Tesla T4 in about 78 minutes of GPU time (torch 2.11.0, timm 1.0.30, medmnist 3.0.2; see
-  `results/kaggle_pip_freeze_day2.txt`).
-- Every number, including AUC, epochs and runtimes, is in `results/day2_comparison.csv`.
+The pipeline worked, so the full sweep could start.
+
+## Step 3: Full BreastMNIST sweep
+
+I wrote `scripts/run_sweep.py` and `notebooks/kaggle_sweep.ipynb` to run all experiments in one go:
+
+- **Main sweep:** ResNet-18 and DINO ViT-B/16 × kNN, linear probing, end-to-end × 28, 64, 128, 224 (24 runs).
+- **Extra kNN sweep:** kNN for the other 8 models at all 4 sizes (32 runs). kNN takes seconds, so this
+  covers the whole kNN part of the paper's table.
+- Run on Kaggle with "Save & Run All", which keeps running in the background.
+
+All 56 runs finished without errors on a Tesla T4 in about 78 minutes of GPU time. Every run has its own
+log file in `results/logs/` and one row in `results/raw/results.csv`.
+
+## Step 4: Compare with the paper
+
+The notebook put each of our results next to the paper's value: `results/sweep_comparison.csv` has
+all 56 runs, with AUC, epochs and runtimes. `scripts/make_plots.py` then makes the figures straight
+from the result files, on any computer and with no GPU (`pip install -r requirements-plots.txt`,
+then `python scripts/make_plots.py`). The figures use the same layout, colours and fonts as the
+paper's own figures.
+
+### Table: all results
+
+![Results table](results/figures/fig3_results_table.png)
 
 Test accuracy (%). Ours is one seed; the paper's value (mean ± std over 3 seeds) is in brackets.
+Bold is our best result for each training scheme and image size.
 
-**End-to-end**
+### Figure 1: accuracy per model and image size
 
-| Model | 28 | 64 | 128 | 224 |
-|---|---|---|---|---|
-| ResNet-18 | 87.18 (83.97 ± 1.81) | 85.90 (83.33 ± 0.52) | 83.97 (85.47 ± 1.51) | 85.90 (87.18 ± 0.52) |
-| DINO ViT-B/16 | 83.33 (84.83 ± 3.79) | 75.64 (81.20 ± 0.80) | 82.05 (79.70 ± 2.36) | 87.18 (84.40 ± 1.68) |
+![Accuracy by resolution](results/figures/fig1_accuracy_by_resolution.png)
 
-**Linear probing**
+Laid out like the paper's Figure 4. Each bar is one of our runs, coloured by image size. The black
+marks show the paper's mean ± std. In the kNN panel, almost every black mark sits exactly on top of
+its bar, which means the numbers are the same.
 
-| Model | 28 | 64 | 128 | 224 |
-|---|---|---|---|---|
-| ResNet-18 | 73.08 (73.08 ± 0.00) | 73.08 (73.08 ± 0.00) | 73.08 (73.08 ± 0.00) | 73.08 (73.08 ± 0.00) |
-| DINO ViT-B/16 | 85.26 (83.33 ± 0.52) | 84.62 (85.68 ± 0.60) | 89.74 (88.89 ± 0.80) | **90.38** (88.68 ± 1.09) |
+### Figure 2: what changes when the image gets bigger
 
-**kNN (k = 11), all 10 models.** Brackets only where the paper differs.
+![Resolution improvement](results/figures/fig2_resolution_improvement.png)
 
-| Model | 28 | 64 | 128 | 224 |
-|---|---|---|---|---|
-| VGG16 | 75.00 (74.36) | 80.77 | 80.77 | 79.49 |
-| AlexNet | 81.41 | 82.05 (81.41) | 82.69 | 82.69 |
-| ResNet-18 | 78.21 | 81.41 | 85.90 | 80.77 |
-| DenseNet-121 | 78.85 | 75.64 | 83.33 | 84.62 |
-| EfficientNet-B4 | 83.33 | 80.77 (81.41) | 83.33 (83.97) | 86.54 |
-| ViT-B/16 | 75.64 | 79.49 | 83.97 | 81.41 |
-| CLIP ViT-B/16 | 78.21 | 78.21 | 80.13 | 80.13 |
-| EVA-02 ViT-B/16 | 75.64 | 82.69 | 82.69 | 81.41 |
-| DINO ViT-B/16 | 78.21 | 86.54 | 85.26 | 87.18 |
-| SAM ViT-B/16 | 74.36 | 82.69 | 77.56 | 78.85 |
+Based on the paper's Figure 3. Each bar shows how much our accuracy changed when the image size went up
+one step (28→64, 64→128, 128→224). Bars above zero mean the bigger image helped; bars below zero
+mean it made things worse. The black marks show the same change for the paper's numbers.
+The paper's Figure 3 counts improvements over 12 datasets; this figure shows the size of the change
+on one dataset.
 
-**Notes**
+### What the comparison shows
 
-- **kNN is reproduced almost exactly.** 36 of 40 values are identical to the paper, and the other 4
-  differ by 0.64 points, which is one test image (the test set has 156 images). kNN has no training,
-  so this mainly confirms that data loading, preprocessing and the pretrained weights behave the same,
-  even with newer library versions than the authors used.
+| Scheme | Runs | Agreement with the paper |
+|---|---|---|
+| kNN | 40 | 36 identical, 4 off by one test image (0.64 points) |
+| Linear probing | 8 | All within 2 points; ResNet-18 identical at all 4 sizes |
+| End-to-end | 8 | 7 within 3.3 points; DINO at 64px is 5.6 points lower |
+
+- **kNN is reproduced almost exactly.** kNN has no training, so this mainly confirms that data loading,
+  preprocessing and the pretrained weights behave the same, even with newer library versions than
+  the authors used.
 - **ResNet-18 linear probing gives 73.08% at every size, exactly like the paper.** 73.08% is 114 of 156,
   the share of the larger class in the test set, so the linear head ends up predicting one class for
   every image.
 - **DINO linear probing is within 2 points of the paper at every size.** At 224px it gave 90.38%, the best
-  result in this sweep, higher than end-to-end training of either model. It used all 100 epochs every
-  time because the validation loss kept improving slowly, so at about 12 minutes per run it was the
-  slowest scheme here.
+  result in this sweep. It used all 100 epochs every time because the validation loss kept improving
+  slowly, so at about 12 minutes per run it was the slowest scheme here.
 - **End-to-end is within about 3 points of the paper,** with one exception: DINO at 64px got 75.64% vs
   81.20 ± 0.80, a gap of 5.6 points (about 9 test images). DINO end-to-end stopped early after 9–17
   epochs (best epoch 3–11), so a single seed can easily land on a weaker model. The paper's own standard
   deviations for DINO end-to-end go up to 3.79.
-- **Bigger images did not help steadily.** ResNet-18 end-to-end was best at 28px. DINO linear probing
-  improved mostly from 64 to 128px and stayed flat from 128 to 224px. This is checked against the
-  paper's claims on Day 3.
 
-## Day 3: analysis and conclusions
-
-- Added `scripts/make_plots.py`. It builds the three figures directly from `results/raw/results.csv`
-  and `results/paper_reference/breastmnist.csv`, on any computer, with no GPU
-  (`pip install -r requirements-plots.txt`, then `python scripts/make_plots.py`).
-
-### Figure 1: accuracy vs. image size
-
-![Accuracy vs image size](results/figures/fig1_accuracy_vs_image_size.png)
-
-Solid lines are our results and dashed lines are the paper's, with the shaded band showing ± one
-standard deviation. Our lines stay inside or close to the paper's bands. The gains from bigger
-images are small and uneven: some lines go up, some go down, and some stay flat.
-
-### Figure 2: the three training schemes
-
-![Training schemes](results/figures/fig2_training_schemes.png)
-
-Dots are our results and gray bars are the paper's range. At 224px, DINO with linear probing (90.4%)
-is ahead of both models trained end-to-end (87.2% and 85.9%). At 28px it is not: ResNet-18 end-to-end
-(87.2%) beats DINO linear probing (85.3%).
-
-### Figure 3: kNN, ours vs. the paper
-
-![kNN match](results/figures/fig3_knn_match.png)
-
-Each dot is one kNN result. Dots on the diagonal are identical to the paper: 36 of 40. The 4 open
-circles are off by one test image (0.64 points).
+## Step 5: Check the paper's claims
 
 ### Claim 1: bigger images do not keep helping. **Supported on BreastMNIST.**
 
+- Going one image size up improved our accuracy in only **22 of 42 cases**; it got worse in 12 and
+  stayed the same in 8. The paper's numbers give almost the same count (21 better, 12 worse, 9 the same).
 - ResNet-18 end-to-end was best at the *smallest* size: 87.18% at 28px vs. 85.90% at 224px.
 - DINO linear probing improved from 64 to 128px (84.62% → 89.74%) and then stayed flat
   (90.38% at 224px, +0.6 points).
-- kNN has no clear trend: ResNet-18 peaks at 128px and drops at 224px; DINO is about the same from
-  64px on.
-- The paper shows the same pattern for DINO linear probing (flat from 128 to 224px) and for kNN
-  (identical numbers). For ResNet-18 end-to-end it differs: the paper's mean rises from 83.97% at 28px
-  to 87.18% at 224px, while our single seed does not. Both are within a few points, so the gain from
-  bigger images is small and uneven either way.
+- For ResNet-18 end-to-end the paper's mean rises from 83.97% at 28px to 87.18% at 224px, while our
+  single seed does not. Both are within a few points, so the gain from bigger images is small and
+  uneven either way.
 - So 28 or 64px is a reasonable choice for quick prototyping on this dataset, with 128px when the last
   few points matter.
 
@@ -208,18 +208,6 @@ circles are off by one test image (0.64 points).
 - The choice of model matters a lot: ResNet-18 with linear probing gave 73.08% at every size,
   because it predicts the same class for every image. Cheap training only works well with
   strong pretrained features such as DINO's.
-
-### How close is the reproduction?
-
-| Scheme | Runs | Agreement with the paper |
-|---|---|---|
-| kNN | 40 | 36 identical, 4 off by one test image (0.64 points) |
-| Linear probing | 8 | All within 2 points; ResNet-18 identical at all 4 sizes |
-| End-to-end | 8 | 7 within 3.3 points; DINO at 64px is 5.6 points lower |
-
-kNN involves no training, so near-identical numbers show that the data, preprocessing and pretrained
-weights behave the same as in the paper. The trained schemes vary more because training has
-randomness and we ran one seed instead of three.
 
 ### Limitations
 
@@ -241,15 +229,27 @@ randomness and we ran one seed instead of three.
 4. Look into why DINO end-to-end stops so early (best epoch 3–11), for example by trying a smaller
    learning rate.
 
+The console output of every run is in `results/logs/`, and [`results/README.md`](results/README.md)
+shows how to trace any number from its log file to the tables above.
+
 ---
 
-## Work timeline
+## Future work: research gaps in the paper
 
-| Day | Date | What was done |
-|---|---|---|
-| 1 | 2026-12-23 | Set up the repo, added result logging and data download, ran a 2-run pilot on Kaggle, and checked it against the paper |
-| 2 | 2026-12-24 | Wrote the sweep script, ran all 56 BreastMNIST runs on Kaggle, and wrote up the results |
-| 3 | 2026-12-25 | Made the figures, checked the paper's claims, and wrote the conclusions and limitations |
+The list above is about finishing this reproduction. The gaps below are about the paper's benchmark
+itself: questions it leaves open that could be studied as new work, starting from this repository.
 
-Every step is a separate commit in the git history, and the console output of every run is in
-`results/logs/`.
+| # | Gap | Why it matters | What could be done |
+|---|---|---|---|
+| 1 | **Small images do not save compute in this code.** Every image is zero-padded to 224×224, so a 28px run costs the same as a 224px run (DINO linear probing took about 7 seconds per epoch at every size). | The paper recommends low resolutions for prototyping, but the saving only appears if the model actually gets a smaller input. | Run the same models at their native input size (or a resized input) and report training time, GPU memory and accuracy together. |
+| 2 | **One set of hyperparameters for everything.** All models and schemes use lr 1e-4, batch size 64 and the same early stopping. | Linear probing usually likes a higher learning rate and full fine-tuning of a ViT a lower one. Our DINO end-to-end runs stopped after 3–11 good epochs, which hints at this. | Tune the learning rate per scheme and model (a small grid search) and check whether the ranking of models and schemes changes. |
+| 3 | **Only three training schemes.** There is nothing between "train only the last layer" and "train everything". | Parameter-efficient fine-tuning (LoRA, adapters, or training only the last few blocks) could give most of the accuracy of end-to-end training at a fraction of the cost. | Add one parameter-efficient scheme to `train.py` and compare it with linear probing and end-to-end. |
+| 4 | **Accuracy hides class imbalance.** ResNet-18 linear probing scores 73.08% by predicting the same class for every image. | In medical imaging, missing the minority class (for example malignant tumours) is the costly mistake. | Also report balanced accuracy, F1, sensitivity and specificity, and calibration. |
+| 5 | **kNN is fixed.** k is hard-coded to 11, there is no distance weighting, and kNN gives no AUC. | kNN was one of the strongest cheap options, so a better kNN could change the conclusions. | Tune k, try cosine distance, and use the neighbours' vote shares as scores so AUC can be computed. |
+| 6 | **No test on data from elsewhere.** Each model is tested on the test split of the dataset it was trained on. | A model that works on one hospital's images may fail on another hospital's scanner. | Train on one dataset and test on a similar public dataset from a different source (for example another breast ultrasound dataset). |
+| 7 | **No medical foundation models.** All pretrained models were trained on natural images or general web data. | Models pretrained on medical images might do even better with cheap training. | Add a newer general model (for example DINOv2) and a model pretrained on medical images, and run kNN and linear probing. |
+| 8 | **Only the 2D datasets.** The benchmark uses the 12 2D datasets of MedMNIST+. | MedMNIST also has 3D datasets (for example CT scans), where image size affects compute much more. | Check whether the two claims still hold for 3D data. |
+| 9 | **Few seeds on small test sets.** The paper uses 3 seeds, and some test sets are small (156 images here). | With so few test images, differences of 1–2 points may not be real. | Use more seeds and report confidence intervals (for example by bootstrapping the test set) or significance tests per dataset. |
+
+Gaps 1, 2, 4 and 5 can be studied on a free Kaggle GPU with the code in this repository and small
+changes to `train.py`, `evaluate.py` and `configs/kaggle.yaml`.
